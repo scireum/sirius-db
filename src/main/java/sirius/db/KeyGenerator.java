@@ -9,40 +9,46 @@
 package sirius.db;
 
 import com.google.common.io.BaseEncoding;
-import sirius.kernel.commons.Hasher;
 import sirius.kernel.di.std.Register;
 
-import java.util.concurrent.ThreadLocalRandom;
+import java.security.SecureRandom;
+import java.util.HexFormat;
 
 /**
  * Used to generate IDs or keys in distributed environments where numeric sequences aren't suitable.
+ * <p>
+ * All IDs are drawn from a cryptographically strong random number generator, so that no ID can be derived from
+ * another one.
  */
 @Register(classes = KeyGenerator.class)
 public class KeyGenerator {
 
-    private final String seed = Hasher.sha512().hashLong(System.nanoTime()).toString();
+    private static final int ID_LENGTH_BYTES = 16;
+    private static final int SECURE_ID_LENGTH_BYTES = 32;
+
+    private final SecureRandom random = new SecureRandom();
 
     /**
-     * Generates an unique random io.
+     * Generates a unique random ID.
      *
-     * @return a random id in base 32 encoding
+     * @return a random ID of 128 bits in base 32 encoding (26 characters)
      */
     public String generateId() {
-        byte[] rndBytes = new byte[16];
-        ThreadLocalRandom.current().nextBytes(rndBytes);
-        return BaseEncoding.base32Hex().encode(rndBytes).replace("=", "");
+        byte[] randomBytes = new byte[ID_LENGTH_BYTES];
+        random.nextBytes(randomBytes);
+        return BaseEncoding.base32Hex().encode(randomBytes).replace("=", "");
     }
 
     /**
-     * Generates a long unique id.
+     * Generates a long unique ID.
      * <p>
-     * Due to its length and secure generation pattern such IDs are suitable for auth tokens and the like.
+     * Due to its length and secure generation pattern, such IDs are suitable for auth tokens and the like.
      *
-     * @return a newly generated secure unique id
+     * @return a newly generated secure unique ID of 256 bits as lowercase hex string (64 characters)
      */
     public String generateSecureId() {
-        byte[] input = new byte[256];
-        ThreadLocalRandom.current().nextBytes(input);
-        return Hasher.sha256().hash(seed).hashBytes(input).hashLong(System.nanoTime()).toHexString();
+        byte[] randomBytes = new byte[SECURE_ID_LENGTH_BYTES];
+        random.nextBytes(randomBytes);
+        return HexFormat.of().formatHex(randomBytes);
     }
 }
