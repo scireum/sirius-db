@@ -9,6 +9,7 @@
 package sirius.db.es
 
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
@@ -27,7 +28,6 @@ class BulkContextTest {
     @Test
     fun `batch insert works`() {
         val bulkContext = elastic.batch()
-        elastic.select(BatchTestEntity::class.java).delete()
         bulkContext.tryUpdate(BatchTestEntity().withValue(1))
         bulkContext.tryUpdate(BatchTestEntity().withValue(2))
         bulkContext.tryUpdate(BatchTestEntity().withValue(3))
@@ -57,7 +57,6 @@ class BulkContextTest {
     @Test
     fun `optimistic locking with batchcontext works`() {
         val bulkContext = elastic.batch()
-        elastic.select(BatchTestEntity::class.java).delete()
         val modified = BatchTestEntity().withValue(100)
         elastic.update(modified)
         elastic.refresh(BatchTestEntity::class.java)
@@ -74,7 +73,6 @@ class BulkContextTest {
     @Test
     fun `overwriting with batchcontext works`() {
         val bulkContext = elastic.batch()
-        elastic.select(BatchTestEntity::class.java).delete()
         val modified = BatchTestEntity().withValue(100)
         elastic.update(modified)
         elastic.refresh(BatchTestEntity::class.java)
@@ -91,7 +89,6 @@ class BulkContextTest {
     @Test
     fun `delete with batchcontext works`() {
         val bulkContext = elastic.batch()
-        elastic.select(BatchTestEntity::class.java).delete()
         val batchTestEntity = BatchTestEntity().withValue(100)
         elastic.update(batchTestEntity)
         elastic.refresh(BatchTestEntity::class.java)
@@ -114,7 +111,6 @@ class BulkContextTest {
     @Test
     fun `getFailedIds() works`() {
         val bulkContext = elastic.batch()
-        elastic.select(BatchTestEntity::class.java).delete()
         val batchTestEntity1 = BatchTestEntity().withValue(1)
         val batchTestEntity2 = BatchTestEntity().withValue(10)
         elastic.update(batchTestEntity1)
@@ -151,6 +147,20 @@ class BulkContextTest {
         elastic.refresh(LargeBatchTestEntity::class.java)
 
         assertEquals(5, elastic.select(LargeBatchTestEntity::class.java).count())
+    }
+
+    /**
+     * Removes all [BatchTestEntity] documents left behind by a previous test.
+     *
+     * The index is refreshed first, as tests do not necessarily refresh after their last write. Without it, the delete
+     * would see a stale index, i.e. outdated versions or missing documents, and fail with an optimistic lock conflict or
+     * leave documents behind. The second refresh makes the deletion visible to the searches of the next test.
+     */
+    @BeforeEach
+    fun removeBatchTestEntities() {
+        elastic.refresh(BatchTestEntity::class.java)
+        elastic.select(BatchTestEntity::class.java).where(Elastic.FILTERS.matchAll()).truncate()
+        elastic.refresh(BatchTestEntity::class.java)
     }
 
     companion object {
