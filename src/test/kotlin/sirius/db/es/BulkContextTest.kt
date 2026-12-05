@@ -47,9 +47,10 @@ class BulkContextTest {
         bulkContext.commit()
         elastic.refresh(RoutedBatchTestEntity::class.java)
 
-        assertEquals(3,
-                elastic.select(RoutedBatchTestEntity::class.java).routing("5").eq(RoutedBatchTestEntity.VALUE1, 5)
-                        .count()
+        assertEquals(
+            3,
+            elastic.select(RoutedBatchTestEntity::class.java).routing("5").eq(RoutedBatchTestEntity.VALUE1, 5)
+                .count()
         )
     }
 
@@ -91,7 +92,7 @@ class BulkContextTest {
     fun `delete with batchcontext works`() {
         val bulkContext = elastic.batch()
         elastic.select(BatchTestEntity::class.java).delete()
-        val batchTestEntity = BatchTestEntity ().withValue(100)
+        val batchTestEntity = BatchTestEntity().withValue(100)
         elastic.update(batchTestEntity)
         elastic.refresh(BatchTestEntity::class.java)
         bulkContext.tryDelete(batchTestEntity)
@@ -104,7 +105,7 @@ class BulkContextTest {
     @Test
     fun `beforeSave in bulkContext works`() {
         val bulkContext = elastic.batch()
-        val elasticTestEntity = ElasticTestEntity ()
+        val elasticTestEntity = ElasticTestEntity()
         elasticTestEntity.firstname = null
 
         assertThrows<HandledException> { bulkContext.tryUpdate(elasticTestEntity) }
@@ -114,15 +115,15 @@ class BulkContextTest {
     fun `getFailedIds() works`() {
         val bulkContext = elastic.batch()
         elastic.select(BatchTestEntity::class.java).delete()
-        val batchTestEntity1 = BatchTestEntity ().withValue(1)
-        val batchTestEntity2 = BatchTestEntity ().withValue(10)
+        val batchTestEntity1 = BatchTestEntity().withValue(1)
+        val batchTestEntity2 = BatchTestEntity().withValue(10)
         elastic.update(batchTestEntity1)
-        val refreshed = elastic . refreshOrFail (batchTestEntity1)
+        val refreshed = elastic.refreshOrFail(batchTestEntity1)
         elastic.update(batchTestEntity1.withValue(2))
-        val result = bulkContext . tryUpdate (refreshed.withValue(3)).tryUpdate(batchTestEntity2).commit()
+        val result = bulkContext.tryUpdate(refreshed.withValue(3)).tryUpdate(batchTestEntity2).commit()
 
         assertFalse { result.isSuccessful }
-        assertEquals(1,result.failedIds.size)
+        assertEquals(1, result.failedIds.size)
         assertTrue { result.getFailedIds().contains(refreshed.id) }
     }
 
